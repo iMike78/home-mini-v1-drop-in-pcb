@@ -44,6 +44,14 @@ esphome:
   name_add_mac_suffix: true
   min_version: "2026.7.0"
   on_boot:
+    # Lock network OTA before any network component starts (see ota: below).
+    - priority: 800
+      then:
+        - lambda: |-
+            std::array<uint8_t, 16> rnd{};
+            random_bytes(rnd.data(), rnd.size());
+            id(ota_esphome).set_auth_password(format_hex(rnd));
+            id(ota_locked) = true;
     - priority: 375
       then:
         # Run the script to refresh the LED status
@@ -137,6 +145,11 @@ api:
 ota:
   - platform: esphome
     id: ota_esphome
+    # Empty password compiles the OTA auth path so the password can be set at
+    # runtime. OTA is locked with a random, never-disclosed password at boot and
+    # stays locked until Home Assistant has set the API encryption key (EN 18031:
+    # no unauthenticated network firmware update on an unadopted device).
+    password: ""
 
 logger:
   level: INFO
@@ -169,6 +182,11 @@ globals:
     initial_value: '0'
   # Global initialization variable. Initialized to true and set to false once everything is connected. Only used to have a smooth "plugging" experience
   - id: init_in_progress
+    type: bool
+    restore_value: no
+    initial_value: 'true'
+  # True while network OTA is locked (no API encryption key set by Home Assistant yet)
+  - id: ota_locked
     type: bool
     restore_value: no
     initial_value: 'true'
@@ -2304,3 +2322,15 @@ button:
     entity_category: config
     disabled_by_default: true
     icon: "mdi:restart"
+
+interval:
+  # Unlock network OTA once Home Assistant has set the API encryption key.
+  # A factory reset clears the key, so the next boot locks OTA again.
+  - interval: 2s
+    then:
+      - lambda: |-
+          if (id(ota_locked) && id(api_id).get_noise_ctx().has_psk()) {
+            id(ota_esphome).set_auth_password("");
+            id(ota_locked) = false;
+            ESP_LOGI("ota_lock", "API key present; network OTA unlocked");
+          }
