@@ -12,6 +12,13 @@ ota:
 
 http_request:
 
+# EN 18031 provisioning window (same as the HA VPE en18031 branch): Improv and
+# the API encryption key can only be set within 15 min after boot while the
+# device is unprovisioned. A power cycle reopens the window. While unprovisioned,
+# the wifi reboot_timeout is suppressed (no fallback AP any more).
+provisioning:
+  timeout: 15min
+
 update:
   - platform: http_request
     name: None

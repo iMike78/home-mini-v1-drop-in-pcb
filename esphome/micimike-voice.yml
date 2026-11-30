@@ -108,12 +108,6 @@ wifi:
     - ble.enable:
     - script.execute: control_leds
 
-# EN 18031 provisioning window: Improv and the API encryption key can only be
-# set within this time after boot while the device is unprovisioned. A power
-# cycle reopens the window. While unprovisioned, wifi reboot_timeout is suppressed.
-provisioning:
-  timeout: 1h
-
 improv_serial:
 
 esp32_ble:
@@ -254,6 +248,16 @@ switch:
     entity_category: config
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
+  # Disable physical controls switch (HA VPE #428). Factory reset and the
+  # Improv BLE authorization still work while it is on.
+  - platform: template
+    id: disable_buttons
+    name: Disable physical controls
+    icon: "mdi:button-pointer"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    disabled_by_default: true
   # Internal switch to track when a timer is ringing on the device.
   - platform: template
     id: timer_ringing
@@ -363,22 +367,26 @@ binary_sensor:
     on_press:
       - if:
           condition:
-            binary_sensor.is_off: center_button
+            switch.is_off: disable_buttons
           then:
-            - lambda: id(volume_button_touched) = true;
-            - script.execute:
-                id: volume_hold
-                increase_volume: true
-          else:
             - if:
                 condition:
-                  media_player.is_playing:
-                    id: sendspin_group_media_player
+                  binary_sensor.is_off: center_button
                 then:
                   - lambda: id(volume_button_touched) = true;
                   - script.execute:
-                      id: control_group_volume
+                      id: volume_hold
                       increase_volume: true
+                else:
+                  - if:
+                      condition:
+                        media_player.is_playing:
+                          id: sendspin_group_media_player
+                      then:
+                        - lambda: id(volume_button_touched) = true;
+                        - script.execute:
+                            id: control_group_volume
+                            increase_volume: true
     on_release:
       - delay: 50ms
       - if:
@@ -394,9 +402,17 @@ binary_sensor:
     id: center_button
     channel: 1
     on_press:
-      - script.execute: control_leds
+      - if:
+          condition:
+            switch.is_off: disable_buttons
+          then:
+            - script.execute: control_leds
     on_release:
-      - script.execute: control_leds
+      - if:
+          condition:
+            switch.is_off: disable_buttons
+          then:
+            - script.execute: control_leds
       # If a factory reset is requested, factory reset on release
       - if:
           condition:
@@ -417,7 +433,7 @@ binary_sensor:
         then:
           - if:
               condition:
-                lambda: return !id(init_in_progress) && !id(color_changed);
+                lambda: return !id(init_in_progress) && !id(color_changed) && !id(disable_buttons).state;
               then:
                 - if:
                     condition:
@@ -471,7 +487,7 @@ binary_sensor:
         then:
           - if:
               condition:
-                lambda: return !id(init_in_progress) && !id(color_changed);
+                lambda: return !id(init_in_progress) && !id(color_changed) && !id(disable_buttons).state;
               then:
                 - script.execute:
                     id: play_sound
@@ -492,7 +508,7 @@ binary_sensor:
         then:
           - if:
               condition:
-                lambda: return !id(init_in_progress) && !id(color_changed);
+                lambda: return !id(init_in_progress) && !id(color_changed) && !id(disable_buttons).state;
               then:
                 - script.execute:
                     id: play_sound
@@ -508,7 +524,7 @@ binary_sensor:
         then:
           - if:
               condition:
-                lambda: return !id(init_in_progress) && !id(color_changed);
+                lambda: return !id(init_in_progress) && !id(color_changed) && !id(disable_buttons).state;
               then:
                 - script.execute:
                     id: play_sound
@@ -608,22 +624,26 @@ binary_sensor:
     on_press:
       - if:
           condition:
-            binary_sensor.is_off: center_button
+            switch.is_off: disable_buttons
           then:
-            - lambda: id(volume_button_touched) = true;
-            - script.execute:
-                id: volume_hold
-                increase_volume: false
-          else:
             - if:
                 condition:
-                  media_player.is_playing:
-                    id: sendspin_group_media_player
+                  binary_sensor.is_off: center_button
                 then:
                   - lambda: id(volume_button_touched) = true;
                   - script.execute:
-                      id: control_group_volume
+                      id: volume_hold
                       increase_volume: false
+                else:
+                  - if:
+                      condition:
+                        media_player.is_playing:
+                          id: sendspin_group_media_player
+                      then:
+                        - lambda: id(volume_button_touched) = true;
+                        - script.execute:
+                            id: control_group_volume
+                            increase_volume: false
     on_release:
       - delay: 50ms
       - if:

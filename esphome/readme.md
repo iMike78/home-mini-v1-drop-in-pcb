@@ -24,7 +24,7 @@ The factory overlay provides:
 - HTTP update entity backed by the GitHub release manifest
 - Optional beta firmware update source switch
 
-There is no fallback Wi-Fi AP, `captive_portal:` or `web_server:` (EN 18031 / RED: no shared default password). Wi-Fi is set only via BLE Improv (center-button authorization) or Serial Improv over USB, in both the factory and the voice firmware, so Wi-Fi can be re-provisioned after takeover too. A `provisioning:` window (1 h after boot, reopened by a power cycle) limits when Improv and the API encryption key can be set on an unprovisioned device.
+There is no fallback Wi-Fi AP, `captive_portal:` or `web_server:` (EN 18031 / RED: no shared default password). Wi-Fi is set only via BLE Improv (center-button authorization) or Serial Improv over USB, in both the factory and the voice firmware, so Wi-Fi can be re-provisioned after takeover too. The factory firmware has a `provisioning:` window (15 min after boot, reopened by a power cycle) that limits when Improv and the API encryption key can be set on an unprovisioned device.
 
 ## BLE Improv Flow
 
