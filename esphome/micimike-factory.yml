@@ -1,16 +1,4 @@
 packages:
-  # This is an inline package to prefix the on_client_connected with the wait_until action
-  # It must appear before the actual package so it becomes the orignal config and the
-  # on_client_connected list from the package config is appended onto this one.
-  va_connected_wait_for_ble:
-    voice_assistant:
-      on_client_connected:
-        - wait_until:
-            not: ble.enabled
-        - delay: 2s
-    wifi:
-      on_disconnect:
-        - ble.enable:
   micimike_voice: !include micimike-voice.yml
 
 esphome:
@@ -24,6 +12,13 @@ ota:
 
 http_request:
 
+# EN 18031 provisioning window (same as the HA VPE en18031 branch): Improv and
+# the API encryption key can only be set within 15 min after boot while the
+# device is unprovisioned. A power cycle reopens the window. While unprovisioned,
+# the wifi reboot_timeout is suppressed (no fallback AP any more).
+provisioning:
+  timeout: 15min
+
 update:
   - platform: http_request
     name: None
@@ -33,29 +28,6 @@ update:
 dashboard_import:
   package_import_url: github://iMike78/home-mini-v1-drop-in-pcb/esphome/micimike-voice.yml@main
   import_full_config: true
-
-wifi:
-  on_connect:
-    - delay: 5s  # Gives time for improv results to be transmitted
-    - ble.disable:
-    - script.execute: control_leds
-
-improv_serial:
-
-esp32_ble:
-  name: micimike
-
-esp32_improv:
-  authorizer: center_button
-  on_start:
-    - lambda: id(improv_ble_in_progress) = true;
-    - script.execute: control_leds
-  on_provisioned:
-    - lambda: id(improv_ble_in_progress) = false;
-    - script.execute: control_leds
-  on_stop:
-    - lambda: id(improv_ble_in_progress) = false;
-    - script.execute: control_leds
 
 switch:
   - platform: template

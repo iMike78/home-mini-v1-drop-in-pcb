@@ -42,8 +42,18 @@ esphome:
     name: imike78.micimike
     version: v0.9.8.2
   name_add_mac_suffix: true
-  min_version: "2026.7.0"
+  min_version: "2026.11.1"
   on_boot:
+    # Lock network OTA before any network component starts (see ota: below).
+    - priority: 800
+      then:
+        - lambda: |-
+            uint8_t rnd[16];
+            random_bytes(rnd, sizeof(rnd));
+            char hex[sizeof(rnd) * 2 + 1];
+            format_hex_to(hex, rnd, sizeof(rnd));
+            id(ota_esphome).set_auth_password(hex);
+            id(ota_locked) = true;
     - priority: 375
       then:
         # Run the script to refresh the LED status
@@ -95,14 +105,34 @@ wifi:
   id: wifi_id
   fast_connect: ${hidden_ssid}
   output_power: 8.5dB
-  ap:
-    ssid: "${name} Setup"
-    password: "12345678"
+  # No fallback AP (EN 18031 / RED 3(3)(d)): a shared default AP password is not
+  # allowed. Wi-Fi is provisioned only via Improv BLE (center button = physical
+  # presence) or Improv serial over USB.
   power_save_mode: none
   reboot_timeout: 10min
   on_connect:
+    - delay: 5s  # Gives time for improv results to be transmitted
+    - ble.disable:
     - script.execute: control_leds
   on_disconnect:
+    - ble.enable:
+    - script.execute: control_leds
+
+improv_serial:
+
+esp32_ble:
+  name: micimike
+
+improv_ble:
+  authorizer: center_button
+  on_start:
+    - lambda: id(improv_ble_in_progress) = true;
+    - script.execute: control_leds
+  on_provisioned:
+    - lambda: id(improv_ble_in_progress) = false;
+    - script.execute: control_leds
+  on_stop:
+    - lambda: id(improv_ble_in_progress) = false;
     - script.execute: control_leds
 
 api:
@@ -117,6 +147,11 @@ api:
 ota:
   - platform: esphome
     id: ota_esphome
+    # Empty password compiles the OTA auth path so the password can be set at
+    # runtime. OTA is locked with a random, never-disclosed password at boot and
+    # stays locked until Home Assistant has set the API encryption key (EN 18031:
+    # no unauthenticated network firmware update on an unadopted device).
+    password: ""
 
 logger:
   level: INFO
@@ -149,6 +184,11 @@ globals:
     initial_value: '0'
   # Global initialization variable. Initialized to true and set to false once everything is connected. Only used to have a smooth "plugging" experience
   - id: init_in_progress
+    type: bool
+    restore_value: no
+    initial_value: 'true'
+  # True while network OTA is locked (no API encryption key set by Home Assistant yet)
+  - id: ota_locked
     type: bool
     restore_value: no
     initial_value: 'true'
@@ -228,6 +268,16 @@ switch:
     entity_category: config
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
+  # Disable physical controls switch (HA VPE #428). Factory reset and the
+  # Improv BLE authorization still work while it is on.
+  - platform: template
+    id: disable_buttons
+    name: Disable physical controls
+    icon: "mdi:button-pointer"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    disabled_by_default: true
   # Internal switch to track when a timer is ringing on the device.
   - platform: template
     id: timer_ringing
@@ -337,22 +387,26 @@ binary_sensor:
     on_press:
       - if:
           condition:
-            binary_sensor.is_off: center_button
+            switch.is_off: disable_buttons
           then:
-            - lambda: id(volume_button_touched) = true;
-            - script.execute:
-                id: volume_hold
-                increase_volume: true
-          else:
             - if:
                 condition:
-                  media_player.is_playing:
-                    id: sendspin_group_media_player
+                  binary_sensor.is_off: center_button
                 then:
                   - lambda: id(volume_button_touched) = true;
                   - script.execute:
-                      id: control_group_volume
+                      id: volume_hold
                       increase_volume: true
+                else:
+                  - if:
+                      condition:
+                        media_player.is_playing:
+                          id: sendspin_group_media_player
+                      then:
+                        - lambda: id(volume_button_touched) = true;
+                        - script.execute:
+                            id: control_group_volume
+                            increase_volume: true
     on_release:
       - delay: 50ms
       - if:
@@ -368,9 +422,17 @@ binary_sensor:
     id: center_button
     channel: 1
     on_press:
-      - script.execute: control_leds
+      - if:
+          condition:
+            switch.is_off: disable_buttons
+          then:
+            - script.execute: control_leds
     on_release:
-      - script.execute: control_leds
+      - if:
+          condition:
+            switch.is_off: disable_buttons
+          then:
+            - script.execute: control_leds
       # If a factory reset is requested, factory reset on release
       - if:
           condition:
@@ -391,7 +453,7 @@ binary_sensor:
         then:
           - if:
               condition:
-                lambda: return !id(init_in_progress) && !id(color_changed);
+                lambda: return !id(init_in_progress) && !id(color_changed) && !id(disable_buttons).state;
               then:
                 - if:
                     condition:
@@ -445,7 +507,7 @@ binary_sensor:
         then:
           - if:
               condition:
-                lambda: return !id(init_in_progress) && !id(color_changed);
+                lambda: return !id(init_in_progress) && !id(color_changed) && !id(disable_buttons).state;
               then:
                 - script.execute:
                     id: play_sound
@@ -466,7 +528,7 @@ binary_sensor:
         then:
           - if:
               condition:
-                lambda: return !id(init_in_progress) && !id(color_changed);
+                lambda: return !id(init_in_progress) && !id(color_changed) && !id(disable_buttons).state;
               then:
                 - script.execute:
                     id: play_sound
@@ -482,7 +544,7 @@ binary_sensor:
         then:
           - if:
               condition:
-                lambda: return !id(init_in_progress) && !id(color_changed);
+                lambda: return !id(init_in_progress) && !id(color_changed) && !id(disable_buttons).state;
               then:
                 - script.execute:
                     id: play_sound
@@ -582,22 +644,26 @@ binary_sensor:
     on_press:
       - if:
           condition:
-            binary_sensor.is_off: center_button
+            switch.is_off: disable_buttons
           then:
-            - lambda: id(volume_button_touched) = true;
-            - script.execute:
-                id: volume_hold
-                increase_volume: false
-          else:
             - if:
                 condition:
-                  media_player.is_playing:
-                    id: sendspin_group_media_player
+                  binary_sensor.is_off: center_button
                 then:
                   - lambda: id(volume_button_touched) = true;
                   - script.execute:
-                      id: control_group_volume
+                      id: volume_hold
                       increase_volume: false
+                else:
+                  - if:
+                      condition:
+                        media_player.is_playing:
+                          id: sendspin_group_media_player
+                      then:
+                        - lambda: id(volume_button_touched) = true;
+                        - script.execute:
+                            id: control_group_volume
+                            increase_volume: false
     on_release:
       - delay: 50ms
       - if:
@@ -617,7 +683,7 @@ light:
     chipset: SK6812
     max_refresh_rate: 15ms
     num_leds: 4
-    rgb_order: GRB
+    channel_colors: GRB
     rmt_symbols: 192
     default_transition_length: 0ms
 
@@ -2149,6 +2215,9 @@ voice_assistant:
   auto_gain: 0 dbfs
   volume_multiplier: 1
   on_client_connected:
+    - wait_until:
+        not: ble.enabled
+    - delay: 2s
     - lambda: id(init_in_progress) = false;
     - micro_wake_word.start:
     - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
@@ -2255,3 +2324,15 @@ button:
     entity_category: config
     disabled_by_default: true
     icon: "mdi:restart"
+
+interval:
+  # Unlock network OTA once Home Assistant has set the API encryption key.
+  # A factory reset clears the key, so the next boot locks OTA again.
+  - interval: 2s
+    then:
+      - lambda: |-
+          if (id(ota_locked) && id(api_id).get_noise_ctx().has_psk()) {
+            id(ota_esphome).set_auth_password("");
+            id(ota_locked) = false;
+            ESP_LOGI("ota_lock", "API key present; network OTA unlocked");
+          }
