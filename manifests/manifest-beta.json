@@ -1,6 +1,6 @@
 {
   "name": "MiciMike Voice Assistant (Beta)",
-  "version": "v0.9.8.2-beta.1",
+  "version": "v0.9.8.3-beta.1",
   "home_assistant_domain": "esphome",
   "funding_url": "https://github.com/iMike78/home-mini-DiP-v1",
   "new_install_prompt_erase": false,
@@ -13,7 +13,13 @@
           "path": "micimike-voice-beta.bin",
           "offset": 0
         }
-      ]
+      ],
+      "ota": {
+        "path": "micimike-factory.ota.bin",
+        "md5": "FILLED_BY_CI",
+        "release_url": "https://github.com/iMike78/home-mini-v1-drop-in-pcb/releases/latest",
+        "summary": "See the release notes on GitHub."
+      }
     }
   ]
 }
