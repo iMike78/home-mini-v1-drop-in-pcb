@@ -95,14 +95,40 @@ wifi:
   id: wifi_id
   fast_connect: ${hidden_ssid}
   output_power: 8.5dB
-  ap:
-    ssid: "${name} Setup"
-    password: "12345678"
+  # No fallback AP (EN 18031 / RED 3(3)(d)): a shared default AP password is not
+  # allowed. Wi-Fi is provisioned only via Improv BLE (center button = physical
+  # presence) or Improv serial over USB.
   power_save_mode: none
   reboot_timeout: 10min
   on_connect:
+    - delay: 5s  # Gives time for improv results to be transmitted
+    - ble.disable:
     - script.execute: control_leds
   on_disconnect:
+    - ble.enable:
+    - script.execute: control_leds
+
+# EN 18031 provisioning window: Improv and the API encryption key can only be
+# set within this time after boot while the device is unprovisioned. A power
+# cycle reopens the window. While unprovisioned, wifi reboot_timeout is suppressed.
+provisioning:
+  timeout: 1h
+
+improv_serial:
+
+esp32_ble:
+  name: micimike
+
+esp32_improv:
+  authorizer: center_button
+  on_start:
+    - lambda: id(improv_ble_in_progress) = true;
+    - script.execute: control_leds
+  on_provisioned:
+    - lambda: id(improv_ble_in_progress) = false;
+    - script.execute: control_leds
+  on_stop:
+    - lambda: id(improv_ble_in_progress) = false;
     - script.execute: control_leds
 
 api:
@@ -2149,6 +2175,9 @@ voice_assistant:
   auto_gain: 0 dbfs
   volume_multiplier: 1
   on_client_connected:
+    - wait_until:
+        not: ble.enabled
+    - delay: 2s
     - lambda: id(init_in_progress) = false;
     - micro_wake_word.start:
     - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};

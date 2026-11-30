@@ -48,7 +48,7 @@ Typical factory flashing:
 esphome run esphome/micimike-factory.yml
 ```
 
-After flashing, Home Assistant should discover the device via BLE Improv, ask for Wi-Fi credentials, request center-button authorization, and then add the ESPHome device. The fallback Wi-Fi AP is present, but no captive portal or web server is intentionally enabled.
+After flashing, Home Assistant should discover the device via BLE Improv, ask for Wi-Fi credentials, request center-button authorization, and then add the ESPHome device. There is no fallback Wi-Fi AP. If the Wi-Fi network changes, BLE Improv (center button) or Serial Improv over the micro USB port can be used again.
 
 ## Crowdfunding
 
