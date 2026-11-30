@@ -40,7 +40,7 @@ esphome:
   friendly_name: "${friendly_name}"
   project: 
     name: imike78.micimike
-    version: v0.9.8.2
+    version: v0.9.8.3
   name_add_mac_suffix: true
   min_version: "2026.11.1"
   on_boot:

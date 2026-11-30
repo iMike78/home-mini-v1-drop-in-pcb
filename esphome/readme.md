@@ -67,11 +67,15 @@ Example:
 ```json
 {
   "name": "MiciMike Voice Assistant",
-  "version": "v0.9.8.2",
+  "version": "v0.9.8.3",
   "builds": [
     {
       "chipFamily": "ESP32-S3",
       "improv": false,
+      "ota": {
+        "path": "micimike-factory.ota.bin",
+        "md5": "<filled in by the release workflow>"
+      },
       "parts": [
         {
           "path": "micimike-voice.bin",
@@ -88,6 +92,8 @@ Expected release assets:
 ```text
 manifest.json
 manifest-beta.json
+micimike-factory.bin      (USB / factory flash)
+micimike-factory.ota.bin  (installed by the HA update entity; md5 in the manifests)
 micimike-voice.bin
 ```
 
