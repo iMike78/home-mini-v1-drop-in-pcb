@@ -14,26 +14,17 @@ The project follows the Home Assistant Voice Preview Edition architecture as clo
 - Validation batch received and under test
 - ESPHome factory provisioning validated with BLE Improv and Home Assistant discovery
 
-## Update: v0.9.5 Touch Controller Migration and Test Points
+### Crowdfunding
 
-### Touch Controller Change
+The crowdfunding campaign is live on Crowd Supply in its pre-order phase. You can subscribe there to show interest and receive email updates:
 
-The ESP32-S3 built-in touch peripheral has been replaced with an external **MPR121 capacitive touch controller** on the I2C bus at address `0x5A`. This avoids an unresolved ESP-IDF / hardware issue (`IDFGH-16448`) where the touch sensor FSM could lock up and leave all channels stuck at their maximum raw value.
+-https://www.crowdsupply.com/micimike-rev-devices/micimike-home-mini-drop-in-pcb
 
-What changed:
+<img src="pics/dji_export_photo_20260208104227295.png" width="1000">
 
-- **Hardware:** MPR121 added on the clean `+3V3` rail. Touch pads connect through `ELEC0` to `ELEC2`; IRQ is on `GPIO2`. Unused electrodes are tied together to GND through a single 1 Mohm resistor.
-- **Firmware:** the ESPHome `esp32_touch` component was removed and replaced with an `mpr121` hub plus three binary sensors for `volume_down`, `center_button`, and `volume_up`.
-- **Freed pins:** ESP32-S3 `GPIO3` and `GPIO4` are no longer used for capacitive touch.
+If you are looking for a similar drop-in PCB replacement for Google Nest Mini (2nd-generation Gooogle Home speaker), see this sister project:
 
-The center touch button is also used as the BLE Improv authorizer in the factory firmware, matching the Home Assistant Voice PE provisioning flow.
-
-### New Solderable Test Points
-
-The board exposes large, easy-to-solder test points for users who do not have the original Google Home Mini daughterboard and FPC connector, or who want to integrate the PCB into a custom enclosure.
-
-- **+5V and GND power input pads:** allow direct power injection without using the original FPC connector.
-- **Mute switch pad:** exposes the hardware mute input, which has an on-board pull-up. Pull this pad to GND to power the microphones; otherwise the board remains muted and the microphone path is disabled.
+- https://github.com/iMike78/nest-mini-drop-in-pcb
 
 ## ESPHome Firmware
 
@@ -49,18 +40,6 @@ esphome run esphome/micimike-factory.yml
 ```
 
 After flashing, Home Assistant should discover the device via BLE Improv, ask for Wi-Fi credentials, request center-button authorization, and then add the ESPHome device. There is no fallback Wi-Fi AP. If the Wi-Fi network changes, BLE Improv (center button) or Serial Improv over the micro USB port can be used again.
-
-## Crowdfunding
-
-The crowdfunding campaign is live on Crowd Supply in its pre-order phase. You can subscribe there to show interest and receive email updates:
-
-https://www.crowdsupply.com/micimike-rev-devices/micimike-home-mini-drop-in-pcb
-
-<img src="pics/dji_export_photo_20260208104227295.png" width="1000">
-
-If you are looking for a similar drop-in PCB replacement for the Google Nest Mini, see the sister project:
-
-https://github.com/iMike78/nest-mini-drop-in-pcb
 
 ## Project Scope
 
