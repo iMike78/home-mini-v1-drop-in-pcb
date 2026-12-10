@@ -67,7 +67,7 @@ Example:
 ```json
 {
   "name": "MiciMike Voice Assistant",
-  "version": "v0.9.8.3",
+  "version": "v0.9.8.4",
   "builds": [
     {
       "chipFamily": "ESP32-S3",

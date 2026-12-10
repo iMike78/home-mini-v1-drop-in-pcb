@@ -64,11 +64,13 @@ jobs:
             release/manifest.json
             release/manifest-beta.json
           body: |
-            ## MiciMike Firmware v0.9.8.3
-
-            Changes from PR #42: https://github.com/iMike78/home-mini-v1-drop-in-pcb/pull/42
+            ## MiciMike Firmware v0.9.8.4
 
             ### Changes
+            - Fixed the automatic firmware update check: GitHub release downloads redirect to a ~900-byte signed URL, which did not fit the 512-byte HTTP TX buffer ("HTTP_CLIENT: Out of buffer", "Failed to fetch manifest"). `http_request` `buffer_size_tx` is now 2048.
+            - Devices on v0.9.8.3 or older cannot fetch this update by themselves (their update check fails for the same reason): update them once from the ESPHome dashboard or over USB.
+
+            ### Previous release (v0.9.8.3, PR #42)
             - Removed the fallback Wi-Fi AP and its shared default password (EN 18031 / RED); Wi-Fi is set only via BLE Improv (center button) or Serial Improv over USB
             - BLE Improv and Serial Improv are now in the voice firmware too, so Wi-Fi can be re-provisioned after ESPHome takeover
             - Network OTA is locked until Home Assistant sets the API encryption key
