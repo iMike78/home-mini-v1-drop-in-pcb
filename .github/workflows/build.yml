@@ -43,10 +43,17 @@ jobs:
           cp esphome/.esphome/build/micimike/build/firmware.ota.bin release/micimike-voice-beta.bin
           # Manifests: ESPHome's http_request update needs builds[].ota.path + md5
           python3 - <<'PY'
-          import hashlib, json
+          import hashlib, json, os, re
           md5 = hashlib.md5(open("release/micimike-factory.ota.bin", "rb").read()).hexdigest()
+          # The update entity offers an update whenever the manifest version differs from the
+          # compiled project version, so both must match the release tag exactly.
+          tag = os.environ["GITHUB_REF_NAME"]
+          for yml in ("esphome/micimike-voice.yml", "esphome/micimike-factory.yml"):
+              versions = re.findall(r"^\s+version:\s*(v[0-9][^\s#]*)", open(yml).read(), re.M)
+              assert versions == [tag], f"{yml}: project version {versions} != tag {tag}"
           for name in ("manifest.json", "manifest-beta.json"):
               data = json.load(open(f"manifests/{name}"))
+              data["version"] = tag
               for build in data["builds"]:
                   build["ota"]["md5"] = md5
               json.dump(data, open(f"release/{name}", "w"), indent=2)
