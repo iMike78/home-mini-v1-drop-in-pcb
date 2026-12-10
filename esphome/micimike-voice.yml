@@ -40,7 +40,7 @@ esphome:
   friendly_name: "${friendly_name}"
   project: 
     name: imike78.micimike
-    version: v0.9.8.3
+    version: v0.9.8.4
   name_add_mac_suffix: true
   min_version: "2026.11.1"
   on_boot:
@@ -1556,6 +1556,11 @@ sendspin:
 
 http_request:
   buffer_size_rx: 2048  # Reduces CPU load when streaming audio
+  # GitHub release downloads redirect (302) to release-assets.githubusercontent.com
+  # with a ~900-byte signed query string. ESP-IDF writes the whole request line
+  # into the TX buffer, so the 512-byte default fails with
+  # "HTTP_CLIENT: Out of buffer" and the update manifest / OTA image cannot be fetched.
+  buffer_size_tx: 2048
 
 audio_file:
   - id: center_button_press_sound
