@@ -24,7 +24,7 @@ The factory overlay provides:
 - HTTP update entity backed by the GitHub release manifest
 - Optional beta firmware update source switch
 
-The fallback Wi-Fi AP is present, but `captive_portal:` and `web_server:` are intentionally not enabled. ESPHome may warn about this during validation; that is expected for this provisioning model.
+There is no fallback Wi-Fi AP, `captive_portal:` or `web_server:` (EN 18031 / RED: no shared default password). Wi-Fi is set only via BLE Improv (center-button authorization) or Serial Improv over USB, in both the factory and the voice firmware, so Wi-Fi can be re-provisioned after takeover too. The factory firmware has a `provisioning:` window (15 min after boot, reopened by a power cycle) that limits when Improv and the API encryption key can be set on an unprovisioned device. Network OTA (`ota: platform: esphome`) is locked with a random, never-disclosed password at boot and is unlocked only after Home Assistant has set the API encryption key, so the ESPHome Builder takeover install works after adoption.
 
 ## BLE Improv Flow
 
@@ -67,11 +67,15 @@ Example:
 ```json
 {
   "name": "MiciMike Voice Assistant",
-  "version": "v0.9.8.2",
+  "version": "v0.9.8.4",
   "builds": [
     {
       "chipFamily": "ESP32-S3",
       "improv": false,
+      "ota": {
+        "path": "micimike-factory.ota.bin",
+        "md5": "<filled in by the release workflow>"
+      },
       "parts": [
         {
           "path": "micimike-voice.bin",
@@ -88,6 +92,8 @@ Expected release assets:
 ```text
 manifest.json
 manifest-beta.json
+micimike-factory.bin      (USB / factory flash)
+micimike-factory.ota.bin  (installed by the HA update entity; md5 in the manifests)
 micimike-voice.bin
 ```
 

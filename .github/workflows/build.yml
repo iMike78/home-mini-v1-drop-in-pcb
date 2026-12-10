@@ -20,13 +20,16 @@ jobs:
 
       - name: Install ESPHome
         run: |
-          pip install esphome==2026.7.0
+          pip install esphome==2026.11.1
 
       - name: Build Factory Firmware
         run: |
           esphome compile esphome/micimike-factory.yml
           mkdir -p release
           cp esphome/.esphome/build/micimike/build/firmware.factory.bin release/micimike-factory.bin
+          # OTA image of the factory build: the HA update entity installs this, so
+          # devices that are not taken over keep their update entity and Improv
+          cp esphome/.esphome/build/micimike/build/firmware.ota.bin release/micimike-factory.ota.bin
           
       - name: Build Full Firmware
         run: |
@@ -38,27 +41,50 @@ jobs:
           # Note: This assumes micimike-voice.yml uses the same name
           cp esphome/.esphome/build/micimike/build/firmware.ota.bin release/micimike-voice.bin
           cp esphome/.esphome/build/micimike/build/firmware.ota.bin release/micimike-voice-beta.bin
-          # Manifests
-          cp manifests/manifest.json release/
-          cp manifests/manifest-beta.json release/
+          # Manifests: ESPHome's http_request update needs builds[].ota.path + md5
+          python3 - <<'PY'
+          import hashlib, json, os, re
+          md5 = hashlib.md5(open("release/micimike-factory.ota.bin", "rb").read()).hexdigest()
+          # The update entity offers an update whenever the manifest version differs from the
+          # compiled project version, so both must match the release tag exactly.
+          tag = os.environ["GITHUB_REF_NAME"]
+          for yml in ("esphome/micimike-voice.yml", "esphome/micimike-factory.yml"):
+              versions = re.findall(r"^\s+version:\s*(v[0-9][^\s#]*)", open(yml).read(), re.M)
+              assert versions == [tag], f"{yml}: project version {versions} != tag {tag}"
+          for name in ("manifest.json", "manifest-beta.json"):
+              data = json.load(open(f"manifests/{name}"))
+              data["version"] = tag
+              for build in data["builds"]:
+                  build["ota"]["md5"] = md5
+              json.dump(data, open(f"release/{name}", "w"), indent=2)
+          print("OTA md5:", md5)
+          PY
 
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
           files: |
             release/micimike-factory.bin
+            release/micimike-factory.ota.bin
             release/micimike-voice.bin
             release/micimike-voice-beta.bin
             release/manifest.json
             release/manifest-beta.json
           body: |
-            ## MiciMike Firmware v0.9.8.2
+            ## MiciMike Firmware v0.9.8.4
 
             ### Changes
-            - Fixed factory dashboard import to pull the full voice firmware config on Home Assistant takeover, instead of a short wrapper pointing back to the factory config
-            - Timer LED mute indicator now shows microphone mute and speaker mute on separate LED pairs (1st/3rd for mic, 2nd/4th for speaker) instead of a single shared LED
-            - Updated GitHub Actions to Node.js 24-compatible versions (actions/checkout@v7, actions/setup-python@v7, softprops/action-gh-release@v3)
-            - Updated factory firmware and release manifests to v0.9.8.2
+            - Fixed the automatic firmware update check: GitHub release downloads redirect to a ~900-byte signed URL, which did not fit the 512-byte HTTP TX buffer ("HTTP_CLIENT: Out of buffer", "Failed to fetch manifest"). `http_request` `buffer_size_tx` is now 2048.
+            - Devices on v0.9.8.3 or older cannot fetch this update by themselves (their update check fails for the same reason): update them once from the ESPHome dashboard or over USB.
+
+            ### Previous release (v0.9.8.3, PR #42)
+            - Removed the fallback Wi-Fi AP and its shared default password (EN 18031 / RED); Wi-Fi is set only via BLE Improv (center button) or Serial Improv over USB
+            - BLE Improv and Serial Improv are now in the voice firmware too, so Wi-Fi can be re-provisioned after ESPHome takeover
+            - Network OTA is locked until Home Assistant sets the API encryption key
+            - 15 min provisioning window in the factory firmware (power cycle reopens it)
+            - New "Disable physical controls" switch (from HA Voice PE)
+            - ESPHome 2026.11.1
+            - Release manifests now contain the OTA path and MD5, so the Home Assistant update entity can install updates (factory OTA image)
 
             ### Factory Firmware
             - Initial setup firmware with BLE Improv
